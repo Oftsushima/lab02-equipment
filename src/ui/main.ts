@@ -3,6 +3,7 @@
 // ลำดับทุกครั้ง: event → กฎ → saveItems → render
 import type { Equipment } from "../types";
 import { loadItems } from "../data/store";
+import { listAvailable } from "../domain/borrowRules";
 // CP5–CP6: import ฟังก์ชันที่ต้องใช้เพิ่ม เช่น
 // import { listAvailable, borrowItem } from "../domain/borrowRules";
 // import { saveItems } from "../data/store";
@@ -39,17 +40,41 @@ const showMessage = (text: string, kind: "error" | "info" = "error"): void => {
 
 // ---------- CP5 render ----------
 const render = (current: readonly Equipment[]): void => {
-  summary.textContent = `มีอุปกรณ์ ${current.length} รายการ`;
+  summary.textContent = `มีอุปกรณ์ ${current.length} รายการ · ว่าง ${listAvailable(current).length}`;
 
-  // CP5: วาดรายการอุปกรณ์ใน list (ต่อยอดจาก Lab 1 CP5 ที่ใช้ for...of + createElement("li"))
-  // 1. list.replaceChildren() ล้างของเก่าก่อน
-  // 2. ทุกชิ้นสร้าง <li> ที่มี
-  //    - <span> ข้อความ "กล้อง · ว่าง" หรือ "โปรเจกเตอร์ · อาจารย์ยืม"
-  //    - ปุ่ม "ยืม" (dataset.action = "borrow") ถ้าว่าง หรือ "คืน" (dataset.action = "return") ถ้าถูกยืม
-  //    - ปุ่ม "ลบ" (dataset.action = "remove")
-  //    - ทุกปุ่มใส่ dataset.id = String(item.id)
-  // 3. ใช้ textContent เท่านั้น ห้ามใช้ innerHTML กับชื่ออุปกรณ์ (XSS)
-  // 4. summary บอกจำนวนที่ว่างด้วย เช่น "มีอุปกรณ์ 4 รายการ · ว่าง 2" (ใช้ listAvailable)
+  list.replaceChildren();
+
+  for (const item of current) {
+    const li = document.createElement("li");
+
+    const text = document.createElement("span");
+    text.textContent =
+      item.status === "available"
+        ? `${item.name} · ว่าง`
+        : `${item.name} · ${item.borrowedBy === undefined ? "ถูกยืม" : item.borrowedBy + " ยืม"}`;
+    li.append(text);
+
+    const actionButton = document.createElement("button");
+    actionButton.type = "button";
+    actionButton.dataset.id = String(item.id);
+    if (item.status === "available") {
+      actionButton.dataset.action = "borrow";
+      actionButton.textContent = "ยืม";
+    } else {
+      actionButton.dataset.action = "return";
+      actionButton.textContent = "คืน";
+    }
+    li.append(actionButton);
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.dataset.action = "remove";
+    removeButton.dataset.id = String(item.id);
+    removeButton.textContent = "ลบ";
+    li.append(removeButton);
+
+    list.append(li);
+  }
 };
 
 // ---------- CP6 event ----------
