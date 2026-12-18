@@ -21,7 +21,7 @@ function countHeld(items: readonly Equipment[], userId: string): number {
 
 /** คืนเฉพาะอุปกรณ์ที่ status เป็น "available" */
 export function listAvailable(items: readonly Equipment[]): Equipment[] {
-  return todo("CP2 listAvailable", items);
+  return items.filter((item) => item.status === "available");
 }
 
 /**
@@ -32,7 +32,10 @@ export function listAvailable(items: readonly Equipment[]): Equipment[] {
  * ไม่ผ่านข้อไหนให้ return false (ไม่ต้อง throw)
  */
 export function canBorrow(items: readonly Equipment[], id: number, userId: string): boolean {
-  return todo("CP2 canBorrow", items, id, userId, countHeld);
+  const item = items.find((i) => i.id === id);
+  if (item === undefined) return false;
+  if (item.status !== "available") return false;
+  return countHeld(items, userId) < MAX_BORROW;
 }
 
 // ---------- CP3 ----------
@@ -42,7 +45,12 @@ export function canBorrow(items: readonly Equipment[], id: number, userId: strin
  * ถ้า canBorrow เป็น false ให้ throw
  */
 export function borrowItem(items: readonly Equipment[], id: number, userId: string): Equipment[] {
-  return todo("CP3 borrowItem", items, id, userId);
+  if (!canBorrow(items, id, userId)) {
+    throw new Error("ยืมไม่ได้: ไม่มีอุปกรณ์นี้ ถูกยืมอยู่แล้ว หรือยืมครบ " + MAX_BORROW + " ชิ้นแล้ว");
+  }
+  return items.map((item) =>
+    item.id === id ? { ...item, status: "borrowed", borrowedBy: userId } : item
+  );
 }
 
 /**
@@ -50,7 +58,13 @@ export function borrowItem(items: readonly Equipment[], id: number, userId: stri
  * ถ้าไม่มี id นี้ หรือชิ้นนั้นไม่ได้ถูกยืมอยู่ ให้ throw
  */
 export function returnItem(items: readonly Equipment[], id: number): Equipment[] {
-  return todo("CP3 returnItem", items, id);
+  const item = items.find((i) => i.id === id);
+  if (item === undefined) throw new Error("ไม่พบอุปกรณ์ id นี้");
+  if (item.status !== "borrowed") throw new Error("อุปกรณ์ชิ้นนี้ไม่ได้ถูกยืมอยู่");
+  return items.map((i) => {
+    if (i.id !== id) return i;
+    return { id: i.id, name: i.name, status: "available" };
+  });
 }
 
 // ---------- CP4 ----------
